@@ -482,7 +482,15 @@ object TimerStopwatchParser {
         val subText = runCatching { extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString() }.getOrNull().orEmpty()
         val bigText = runCatching { extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString() }.getOrNull().orEmpty()
 
-        return parseRemainingFromFields(listOf(title, text, subText, bigText))
+        val parsed = parseRemainingFromFields(listOf(title, text, subText, bigText))
+        // Do not return 0s for a newly started running timer unless the notification actually indicates expiration (#67).
+        if (parsed == 0L && !isPaused) {
+            val full = extractFullText(notification)
+            val looksExpired = full.contains("time's up") || full.contains("times up") ||
+                full.contains("time is up") || full.contains("timer finished") || full.contains("timer expired")
+            if (!looksExpired) return null
+        }
+        return parsed
     }
 
     private fun parseRemainingFromFields(fields: List<String>): Long? {
@@ -552,6 +560,14 @@ object TimerStopwatchParser {
             if (!isCountDown && chronometerBase > 0L) {
                 val diffMs = SystemClock.elapsedRealtime() - chronometerBase
                 if (diffMs >= 0) return diffMs / 1000L
+            }
+            val usesChronometer = runCatching {
+                extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false) ||
+                extras.getBoolean("android.showChronometer", false)
+            }.getOrDefault(false)
+            val notifWhen = runCatching { notification.`when` }.getOrDefault(0L)
+            if (!isCountDown && usesChronometer && notifWhen in 1L..System.currentTimeMillis()) {
+                return (System.currentTimeMillis() - notifWhen) / 1000L
             }
         }
 

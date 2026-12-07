@@ -10,11 +10,13 @@ package com.agupta07505.smartisland.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.agupta07505.smartisland.data.SmartIslandSettings
+import com.agupta07505.smartisland.model.IslandMode
 import com.agupta07505.smartisland.model.IslandNotification
 
 /**
  * Auto-hide of the collapsed pill: any change of cards or selection counts as a touch, and when the pill stays
- * collapsed for the configured time with auto-hide on, [IslandInteractionState.isAutoHidden] turns on.
+ * collapsed for the configured time with auto-hide on, [IslandInteractionState.isAutoHidden] turns on — unless
+ * an active ongoing live activity (Music, Call, Navigation, Recording, Timer, Stopwatch, Hotspot, Flashlight) is running.
  */
 @Composable
 internal fun AutoHideEffects(
@@ -24,14 +26,26 @@ internal fun AutoHideEffects(
     settings: SmartIslandSettings,
     ui: IslandInteractionState
 ) {
+    val hasPersistentActiveAlert = notifications.any { n ->
+        n.mode == IslandMode.Music ||
+            n.mode == IslandMode.IncomingCall ||
+            n.mode == IslandMode.Navigation ||
+            n.mode == IslandMode.ScreenRecording ||
+            n.mode == IslandMode.AudioRecording ||
+            n.mode == IslandMode.Hotspot ||
+            n.mode == IslandMode.Flashlight ||
+            n.mode == IslandMode.Timer ||
+            n.mode == IslandMode.Stopwatch
+    }
+
     LaunchedEffect(notifications.map { it.key }, selectedIndex) {
         ui.isAutoHidden = false
         ui.touch()
     }
 
-    LaunchedEffect(expanded, settings.autoHidePill, settings.autoHideTimeoutSeconds, ui.userInteractionTimestamp, ui.widgetIslandOpen) {
-        // An open widget island has its own close timer: the pill underneath stays until the island is gone.
-        if (expanded || ui.widgetIslandOpen || !settings.autoHidePill) {
+    LaunchedEffect(expanded, hasPersistentActiveAlert, settings.autoHidePill, settings.autoHideTimeoutSeconds, ui.userInteractionTimestamp, ui.widgetIslandOpen) {
+        // An open widget island or persistent active alert keeps the pill visible.
+        if (expanded || ui.widgetIslandOpen || !settings.autoHidePill || hasPersistentActiveAlert) {
             ui.isAutoHidden = false
             return@LaunchedEffect
         }

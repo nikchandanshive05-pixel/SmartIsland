@@ -15,12 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.agupta07505.smartisland.data.SmartIslandSettings
+import com.agupta07505.smartisland.model.SwipeAction
 
 /**
  * Invisible touch target over the pill's spot while the pill is hidden, so tapping the area reveals the pill (auto-
- * hide), brings back put-away idle cards, or opens the shortcuts.
+ * hide), brings back put-away idle cards, or long-pressing unhides a manually hidden pill.
  */
 @Composable
 internal fun HiddenPillTouchTarget(
@@ -30,6 +32,7 @@ internal fun HiddenPillTouchTarget(
     ui: IslandInteractionState
 ) {
     if (layout.isHiding && !cb.currentExpanded) {
+        val context = LocalContext.current
         Box(
             modifier = Modifier
                 .width(settings.width.dp)
@@ -38,16 +41,26 @@ internal fun HiddenPillTouchTarget(
                     translationX = layout.collapsedMainOffset.toPx()
                 }
                 .pointerInput(Unit) {
-                    detectTapGestures {
-                        if (settings.autoHidePill && ui.isAutoHidden) {
-                            ui.isAutoHidden = false
+                    detectTapGestures(
+                        onTap = {
+                            if (settings.autoHidePill && ui.isAutoHidden) {
+                                ui.isAutoHidden = false
+                                ui.touch()
+                            } else if (cb.currentNotifications.isEmpty() && cb.currentHasIdleStoredCards) {
+                                cb.currentOnRevealIdleCards()
+                            } else if (cb.currentNotifications.isNotEmpty()) {
+                                cb.currentOnToggle()
+                            }
+                        },
+                        onLongPress = {
                             ui.touch()
-                        } else if (cb.currentNotifications.isEmpty() && cb.currentHasIdleStoredCards) {
-                            cb.currentOnRevealIdleCards()
-                        } else if (cb.currentNotifications.isNotEmpty()) {
-                            cb.currentOnToggle()
+                            IslandHaptics.play(context, HapticStrength.fromId(cb.currentSettings.hapticStrength), HapticKind.Hold)
+                            val longPress = SwipeAction.fromId(cb.currentSettings.longPressAction, SwipeAction.TogglePill)
+                            if (longPress == SwipeAction.TogglePill) {
+                                cb.currentOnTogglePillHidden()
+                            }
                         }
-                    }
+                    )
                 }
         )
     }

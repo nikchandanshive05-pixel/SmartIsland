@@ -113,6 +113,6 @@ class FaceUnlockWatcher(
 
         internal fun command(filtered: Boolean): String =
             "logcat -v brief -b main,system -T 1" +
-                if (filtered) " -e '[Ff][Aa][Cc][Ee]|biometricSourceType|onAuthenticated.true|on_device_unlocked|PRIMARY_BOUNCER|unlockPackage|requireUnlock = true|onSystemEvent: 1|onDismissed: 3|unlock keyguard by fp|${MiuiAppLockLog.FILTER}'" else ""
+                if (filtered) " -e '[Ff][Aa][Cc][Ee]|biometricSourceType|Biometric|[Ff]ingerprint|KeyguardUpdateMonitor|TranFace|HiOS|onAuthenticated.true|on_device_unlocked|PRIMARY_BOUNCER|unlockPackage|requireUnlock = true|onSystemEvent: 1|onDismissed: 3|unlock keyguard by fp|${MiuiAppLockLog.FILTER}'" else ""
     }
 }

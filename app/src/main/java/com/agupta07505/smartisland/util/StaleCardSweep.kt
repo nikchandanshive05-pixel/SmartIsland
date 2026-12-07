@@ -19,9 +19,19 @@ object StaleCardSweep {
     )
 
     private val ISLAND_OWN_KEYS: Set<String> = setOf(InAppStopwatch.KEY, InAppTimer.KEY)
+    private const val LIVE_ACTIVITY_MAX_AGE_MS = 6L * 60L * 60L * 1000L
 
-    fun keysToDrop(cards: List<IslandNotification>, activeKeys: Set<String>): List<String> =
-        cards.filter {
-            it.mode in SHADE_RESIDENT_MODES && it.key.isNotEmpty() && it.key !in activeKeys && it.key !in ISLAND_OWN_KEYS
+    fun keysToDrop(
+        cards: List<IslandNotification>,
+        activeKeys: Set<String>,
+        nowMs: Long = System.currentTimeMillis()
+    ): List<String> =
+        cards.filter { card ->
+            if (card.key.isEmpty() || card.key in ISLAND_OWN_KEYS || card.key in activeKeys) return@filter false
+            val isShadeResident = card.mode in SHADE_RESIDENT_MODES
+            val isExpiredLiveActivity = card.mode == IslandMode.LiveActivity &&
+                card.timestamp > 0L &&
+                (nowMs - card.timestamp) > LIVE_ACTIVITY_MAX_AGE_MS
+            isShadeResident || isExpiredLiveActivity
         }.map { it.key }
 }

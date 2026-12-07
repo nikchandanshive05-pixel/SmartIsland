@@ -431,9 +431,17 @@ class SystemEventReceiver(
         val wearableKeywords = listOf(
             "watch", "smartwatch", "wear os", "fitbit", "garmin", "amazfit",
             "whoop", "oura", "smart band", "smartband", "mi band", "miband",
-            "honor band", "huawei band", "galaxy fit", "band"
+            "honor band", "huawei band", "galaxy fit", "band", "galaxy watch"
         )
         if (wearableKeywords.any { lowerName.contains(it) }) {
+            return true
+        }
+
+        // Pure BLE devices with uncategorized major class (often watches/trackers/tags) should not spam the island (#60).
+        val deviceType = runCatching { device.type }.getOrDefault(BluetoothDevice.DEVICE_TYPE_UNKNOWN)
+        if (deviceType == BluetoothDevice.DEVICE_TYPE_LE &&
+            majorClass == BluetoothClass.Device.Major.UNCATEGORIZED
+        ) {
             return true
         }
 

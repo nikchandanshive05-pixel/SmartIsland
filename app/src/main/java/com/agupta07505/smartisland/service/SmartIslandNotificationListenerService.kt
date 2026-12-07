@@ -182,13 +182,45 @@ class SmartIslandNotificationListenerService : NotificationListenerService() {
                                 val controller = command.packageName?.let { bestControllerFor(it) }
                                     ?: activeMediaControllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
                                     ?: activeMediaControllers.firstOrNull()
-                                controller?.transportControls?.skipToNext()
+                                val actions = controller?.playbackState?.actions ?: 0L
+                                if (controller != null && (actions == 0L || (actions and PlaybackState.ACTION_SKIP_TO_NEXT) != 0L)) {
+                                    controller.transportControls.skipToNext()
+                                } else {
+                                    val notif = notificationRepository.notifications.value.firstOrNull {
+                                        it.mode == IslandMode.Music && (command.packageName == null || it.packageName == command.packageName)
+                                    }
+                                    val nextIntent = notif?.actionIntents?.firstOrNull { act ->
+                                        val t = act.title.lowercase()
+                                        act.pendingIntent != null && (t.contains("next") || t.contains("forward") || t.contains("skip"))
+                                    }?.pendingIntent
+                                    if (nextIntent != null) {
+                                        runCatchingLogged(TAG, "SkipNext pendingIntent fallback failed") { nextIntent.send() }
+                                    } else {
+                                        controller?.transportControls?.skipToNext()
+                                    }
+                                }
                             }
                             is SmartIslandCommand.SkipPrevious -> {
                                 val controller = command.packageName?.let { bestControllerFor(it) }
                                     ?: activeMediaControllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
                                     ?: activeMediaControllers.firstOrNull()
-                                controller?.transportControls?.skipToPrevious()
+                                val actions = controller?.playbackState?.actions ?: 0L
+                                if (controller != null && (actions == 0L || (actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0L)) {
+                                    controller.transportControls.skipToPrevious()
+                                } else {
+                                    val notif = notificationRepository.notifications.value.firstOrNull {
+                                        it.mode == IslandMode.Music && (command.packageName == null || it.packageName == command.packageName)
+                                    }
+                                    val prevIntent = notif?.actionIntents?.firstOrNull { act ->
+                                        val t = act.title.lowercase()
+                                        act.pendingIntent != null && (t.contains("prev") || t.contains("back") || t.contains("rewind"))
+                                    }?.pendingIntent
+                                    if (prevIntent != null) {
+                                        runCatchingLogged(TAG, "SkipPrevious pendingIntent fallback failed") { prevIntent.send() }
+                                    } else {
+                                        controller?.transportControls?.skipToPrevious()
+                                    }
+                                }
                             }
                             is SmartIslandCommand.PlayPause -> {
                                 val controller = command.packageName?.let { bestControllerFor(it) }
@@ -527,8 +559,8 @@ class SmartIslandNotificationListenerService : NotificationListenerService() {
             return@runCatchingLogged
         }
 
-        // Suppress from the shade synchronously, before the coroutine is scheduled, so the notification never appears
-        // there.
+        // Suppress from the shade synchronously only when the notification is silent (or its sound is disabled by user),
+        // so audible notifications can finish triggering their system/OEM sound before being cancelled (#171/#148/#141).
         try {
             if (currentSettings.enabled &&
                 currentSettings.hideFromNotificationShade &&
@@ -540,7 +572,9 @@ class SmartIslandNotificationListenerService : NotificationListenerService() {
                     currentSettings.navigationEnabled,
                     currentSettings.deviceType
                 )
-                if (shouldHideFromShade(notification, modeQuick, sbn.packageName)) {
+                val canCancelImmediately = isSilentNotification(sbn) ||
+                    sbn.packageName in currentSettings.disabledSoundPackages
+                if (canCancelImmediately && shouldHideFromShade(notification, modeQuick, sbn.packageName)) {
                     markSuppressed(sbn.key)
                     traceStage(sbn, "SHADE-CANCEL", "mode=$modeQuick (island-only, hidden from the system shade)")
                     runCatchingLogged(TAG, "Immediate cancel failed") { cancelNotification(sbn.key) }
@@ -769,6 +803,13 @@ class SmartIslandNotificationListenerService : NotificationListenerService() {
         for (waitMs in INITIAL_RESYNC_DELAYS_MS) {
             delay(waitMs)
             resyncMissingPersistentCards()
+        }
+        // Periodic sweep to clear stale shade-resident or expired LiveActivity cards (e.g., #169).
+        while (isSystemConnected) {
+            delay(STALE_SWEEP_INTERVAL_MS)
+            if (isSystemConnected) {
+                sweepStaleShadeCards()
+            }
         }
     }
 
@@ -1001,15 +1042,19 @@ class SmartIslandNotificationListenerService : NotificationListenerService() {
             return
         }
 
-        val shouldIslandOnly = shouldBeIslandOnly(notification, mode)
+        val shouldIslandOnly = shouldBeIslandOnly(notification, mode, sbn.packageName)
 
         val removedFromShade = settings.hideFromNotificationShade &&
             shouldIslandOnly &&
             shouldHideFromShade(notification, mode, sbn.packageName)
         if (removedFromShade) {
-            // Ensure the shade copy is gone: after onNotificationPosted the sync cancel already ran and this starts the async retry loop;
-            // from onListenerConnected it is the only suppress call.
-            suppressSystemNotification(sbn.key)
+            // Defer shade cancellation slightly for audible notifications so the OS/OEM audio pipeline plays the sound.
+            val suppressDelayMs = if (isInitialSync || isSilentNotification(sbn) || sbn.packageName in settings.disabledSoundPackages) {
+                0L
+            } else {
+                SOUND_SAFE_SUPPRESS_DELAY_MS
+            }
+            suppressSystemNotification(sbn.key, delayMs = suppressDelayMs)
         }
 
         val mediaInfo = if (mode == IslandMode.Music) findMediaInfo(notification, sbn.packageName) else null
@@ -1961,14 +2006,19 @@ class SmartIslandNotificationListenerService : NotificationListenerService() {
         )
 
     private fun shouldHideFromShade(notification: Notification, mode: IslandMode, packageName: String): Boolean {
-        if (!shouldBeIslandOnly(notification, mode)) return false
+        if (!shouldBeIslandOnly(notification, mode, packageName)) return false
         val event = listenerEventFor(notification, mode, packageName) ?: return true
         return !currentSettings.isEventDisabledSomewhere(event.id)
     }
 
-    internal fun shouldBeIslandOnly(notification: Notification, mode: IslandMode): Boolean {
+    internal fun shouldBeIslandOnly(notification: Notification, mode: IslandMode, packageName: String = ""): Boolean {
         if (mode == IslandMode.IncomingCall) {
             if (!isIncomingCall(notification)) return false
+        }
+        if (notification.category == Notification.CATEGORY_ALARM ||
+            com.agupta07505.smartisland.util.TimerStopwatchParser.isAlarm(notification, packageName)
+        ) {
+            return false // Alarm notifications must NOT be cancelled from system shade (cancelling deactivates the alarm)
         }
         if (mode == IslandMode.Music || mode == IslandMode.Navigation || mode == IslandMode.Timer || mode == IslandMode.Stopwatch ||
             mode == IslandMode.ScreenRecording || mode == IslandMode.AudioRecording
@@ -1978,7 +2028,7 @@ class SmartIslandNotificationListenerService : NotificationListenerService() {
         return true
     }
 
-    private fun suppressSystemNotification(key: String) {
+    private fun suppressSystemNotification(key: String, delayMs: Long = 0L) {
         if (!currentSettings.enabled || !currentSettings.hideFromNotificationShade) return
         val activeSbn = runCatchingLogged(TAG, "Failed to get active notifications for key lookup") {
             activeNotifications.find { it.key == key }
@@ -1993,12 +2043,20 @@ class SmartIslandNotificationListenerService : NotificationListenerService() {
 
         pendingSuppressionJobs.remove(key)?.cancel()
 
-        if (!isRecentlySuppressed) {
+        if (delayMs <= 0L && !isRecentlySuppressed) {
             runCatchingLogged(TAG, "sync cancel failed") { cancelNotification(key) }
         }
 
         val job = mainScope.launch {
             runSuspendCatchingLogged(TAG, "Notification suppression retries failed") {
+                if (delayMs > 0L) {
+                    delay(delayMs)
+                    if (!currentSettings.enabled || !currentSettings.hideFromNotificationShade) {
+                        clearSuppressed(key)
+                        return@runSuspendCatchingLogged
+                    }
+                    runCatchingLogged(TAG, "delayed cancel failed") { cancelNotification(key) }
+                }
                 repeat(3) { attempt ->
                     delay(100L * (attempt + 1)) // 100, 200, 300ms
                     if (!currentSettings.enabled ||
@@ -2380,6 +2438,8 @@ class SmartIslandNotificationListenerService : NotificationListenerService() {
 
     companion object {
         private const val SHOWN_POSTS_MAX = 400
+        private const val SOUND_SAFE_SUPPRESS_DELAY_MS = 450L
+        private const val STALE_SWEEP_INTERVAL_MS = 60_000L
         private const val COUNT_REFRESH_DEBOUNCE_MS = 150L
         @Volatile
         var isSystemConnected: Boolean = false

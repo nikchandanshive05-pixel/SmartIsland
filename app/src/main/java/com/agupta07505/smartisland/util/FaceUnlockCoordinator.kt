@@ -143,6 +143,11 @@ class FaceUnlockCoordinator(private val out: Output) {
         locked = false
         if (appScanning) return
         if (!enabled || !out.isScanning()) {
+            // In Any-unlock mode without Shizuku logs, if the user unlocks via fingerprint/biometric after the initial
+            // scan window or via wake-and-unlock, show the fingerprint/unlock success instead of staying silent (#147).
+            if (enabled && !faceOnly && fingerprintEnabled && screenOnAt != NONE && now - screenOnAt in 0..8_000L) {
+                beginFingerprintScan(now)
+            }
             resetUnlock()
             return
         }
@@ -372,7 +377,7 @@ class FaceUnlockCoordinator(private val out: Output) {
     }
 
     private fun scanWaitMs(now: Long): Int {
-        if (logAvailable) return FaceIdController.LOG_WAIT_MS
+        if (logAvailable || mode == FaceUnlockMode.Any) return FaceIdController.LOG_WAIT_MS
         val seenAt = startLineSeenAt
         if (seenAt == NONE || now - seenAt !in 0..SCAN_KEEP_MS) return FaceIdController.REAL_WAIT_MS
         val left = FaceIdController.REAL_WAIT_MS + SCREEN_ON_LAG_MS - (now - seenAt).toInt()

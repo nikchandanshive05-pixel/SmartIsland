@@ -170,6 +170,7 @@ object NotificationFilter {
         val watchConnectionPhrases = listOf(
             "watch connected", "connected to watch", "watch disconnected", "disconnected from watch",
             "connected via bluetooth", "connected to galaxy watch", "galaxy watch connected",
+            "galaxy watch", "watch 8", "watch8", "watch 7", "watch7", "watch 6", "watch6",
             "pixel watch connected", "connected to your watch", "watch is connected",
             "wearable connected", "connected to wearable", "device connected via bluetooth"
         )
@@ -302,6 +303,7 @@ fun Notification.toIslandMode(
     // which would read as "Downloading".
     val isMediaPlayer = category == Notification.CATEGORY_TRANSPORT ||
         extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true ||
+        extras?.getString(Notification.EXTRA_TEMPLATE)?.endsWith("MediaStyle") == true ||
         MediaTransportDetector.hasTransportButtons(actions.orEmpty().map { it.title?.toString().orEmpty() })
     if (isMediaPlayer) {
         return IslandMode.Music

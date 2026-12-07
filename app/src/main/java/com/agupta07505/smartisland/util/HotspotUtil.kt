@@ -31,6 +31,14 @@ object HotspotUtil {
             android.net.wifi.WifiManager::class.java.getMethod("isWifiApEnabled").invoke(wifi) as Boolean
         }.getOrNull()
         if (byFlag != null) return byFlag
+        // Fallback for Android 14/15/LineageOS (#129): check active tethering interfaces via ConnectivityManager / NetworkInterface.
+        val byIface = runCatching {
+            java.net.NetworkInterface.getNetworkInterfaces()?.asSequence()?.any { iface ->
+                iface.isUp && !iface.isLoopback &&
+                    (iface.name.startsWith("ap") || iface.name.startsWith("softap") || iface.name.startsWith("swlan"))
+            } ?: false
+        }.getOrDefault(false)
+        if (byIface) return true
         return runCatching {
             com.agupta07505.smartisland.di.SmartIslandRepositories.notificationRepository(context).notifications.value
                 .any { it.mode == com.agupta07505.smartisland.model.IslandMode.Hotspot }

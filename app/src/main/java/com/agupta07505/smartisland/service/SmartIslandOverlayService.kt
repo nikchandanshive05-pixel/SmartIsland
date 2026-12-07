@@ -93,6 +93,11 @@ class SmartIslandOverlayService : AccessibilityService() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
             if (destroyed || !::viewModel.isInitialized) return
             if (enabled) {
+                // Suppress flashlight card while an incoming call is active (flash-on-ring / blink alerts, #138).
+                val hasActiveCall = notificationRepository.notifications.value.any {
+                    it.mode == com.agupta07505.smartisland.model.IslandMode.IncomingCall
+                }
+                if (hasActiveCall) return
                 notificationRepository.postNotification(
                     IslandNotification(
                         key = "system_flashlight",
@@ -1324,10 +1329,21 @@ class SmartIslandOverlayService : AccessibilityService() {
                     val settingsVal = viewModel.displaySettings.value
                     val notificationsCount = viewModel.visibleNotifications.value.size
                     val isIdleHidden = settingsVal.hideWhenIdle && notificationsCount == 0 && !settingsVal.enableAppShortcuts
-                    if (isGone || isIdleHidden) {
+                    if (isGone) {
                         setTouchableInsetsMethod.invoke(insets, TOUCHABLE_INSETS_REGION)
                         val region = touchableRegionField.get(insets) as android.graphics.Region
                         region.setEmpty()
+                    } else if (isIdleHidden) {
+                        setTouchableInsetsMethod.invoke(insets, TOUCHABLE_INSETS_REGION)
+                        val region = touchableRegionField.get(insets) as android.graphics.Region
+                        val isLandscapeNow = resources.configuration.orientation ==
+                            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                        val cutoutRect = cutoutTouchRect(settingsVal, isLandscapeNow, Int.MAX_VALUE)
+                        if (cutoutRect != null) {
+                            region.set(cutoutRect)
+                        } else {
+                            region.setEmpty()
+                        }
                     } else if (isExpanded) {
                         val surface = viewModel.expandedSurfaceBounds.value
                         if (viewModel.autoExpanded.value && surface != null && !viewModel.isInputActive.value) {
@@ -1347,8 +1363,15 @@ class SmartIslandOverlayService : AccessibilityService() {
                                     resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                                 ).rect
                             )
+                        } else if (surface != null && !viewModel.isInputActive.value) {
+                            // Used by the user: intercept the top band (around and beside the card) so tapping beside it collapses,
+                            // while leaving the lower part of the screen (e.g., keyboard / app controls) touchable (#112).
+                            setTouchableInsetsMethod.invoke(insets, TOUCHABLE_INSETS_REGION)
+                            val pad = (24 * resources.displayMetrics.density).toInt()
+                            val region = touchableRegionField.get(insets) as android.graphics.Region
+                            region.set(0, 0, resources.displayMetrics.widthPixels, surface.bottom + pad)
                         } else {
-                            // Used by the user: the whole frame intercepts touches, so tapping outside collapses it
+                            // Inline reply active or bounds not yet measured: whole frame intercepts touches.
                             setTouchableInsetsMethod.invoke(insets, TOUCHABLE_INSETS_FRAME)
                         }
                     } else if (viewModel.widgetIslandOpen.value) {

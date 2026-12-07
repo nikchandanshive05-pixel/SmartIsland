@@ -375,15 +375,21 @@ fun NotificationExpanded(
                 if (replyText.isNotBlank()) {
                     val sentThroughApp = quickReplyAction?.pendingIntent != null
                     val sentText = replyText
+                    var replySendFailed = false
                     if (quickReplyAction?.pendingIntent != null) {
-                        val intent = Intent()
+                        val intent = Intent().apply {
+                            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                        }
                         val bundle = Bundle()
                         val key = quickReplyAction.remoteInputKey ?: "key_text_reply"
                         bundle.putCharSequence(key, replyText)
                         val remoteInput = RemoteInput.Builder(key).build()
                         RemoteInput.addResultsToIntent(arrayOf(remoteInput), intent, bundle)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            RemoteInput.setResultsSource(intent, RemoteInput.SOURCE_FREE_FORM_INPUT)
+                        }
 
-                        runCatching {
+                        val sendResult = runCatching {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                                 val options = ActivityOptions.makeBasic()
                                     .setPendingIntentBackgroundActivityStartMode(
@@ -395,25 +401,35 @@ fun NotificationExpanded(
                                 quickReplyAction.pendingIntent.send(context, 0, intent)
                             }
                         }
+                        if (sendResult.isFailure) {
+                            replySendFailed = true
+                            android.util.Log.w("NotificationExpanded", "Quick reply PendingIntent failed", sendResult.exceptionOrNull())
+                            val fallbackOpened = notification.contentIntent?.let { sendIntentWithOptions(context, it) } ?: false
+                            if (!fallbackOpened) {
+                                Toast.makeText(context, "Unable to send reply", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     } else {
                         Toast.makeText(context, "Reply sent: $replyText", Toast.LENGTH_SHORT).show()
                     }
-                    val repo = SmartIslandRepositories.notificationRepository(context)
-                    replyDrafts.clear(notification.key)
-                    isReplying = false
-                    onReplyStateChanged(false)
-                    keyboardController?.hide()
-                    if (sentThroughApp) {
-                        // The island stays open on the same card: the typed message is added to it, and the app's
-                        // own re-post of that key (or its removal) no longer closes or reopens anything.
-                        repo.sendCommand(com.agupta07505.smartisland.data.SmartIslandCommand.ReplySent(notification.key))
-                        repo.updateNotification(notification.key) { it.withSentReply(sentText) }
-                        replyText = ""
-                    } else {
-                        // Nothing was really sent (no reply action).
-                        repo.removeNotification(notification.key)
-                        repo.sendCommand(com.agupta07505.smartisland.data.SmartIslandCommand.CancelNotification(notification.key))
-                        onCollapse()
+                    if (!replySendFailed) {
+                        val repo = SmartIslandRepositories.notificationRepository(context)
+                        replyDrafts.clear(notification.key)
+                        isReplying = false
+                        onReplyStateChanged(false)
+                        keyboardController?.hide()
+                        if (sentThroughApp) {
+                            // The island stays open on the same card: the typed message is added to it, and the app's
+                            // own re-post of that key (or its removal) no longer closes or reopens anything.
+                            repo.sendCommand(com.agupta07505.smartisland.data.SmartIslandCommand.ReplySent(notification.key))
+                            repo.updateNotification(notification.key) { it.withSentReply(sentText) }
+                            replyText = ""
+                        } else {
+                            // Nothing was really sent (no reply action).
+                            repo.removeNotification(notification.key)
+                            repo.sendCommand(com.agupta07505.smartisland.data.SmartIslandCommand.CancelNotification(notification.key))
+                            onCollapse()
+                        }
                     }
                 }
             }
@@ -531,14 +547,20 @@ fun NotificationExpanded(
                                         if (isReplyAction) {
                                             isReplying = true
                                         } else {
-                                            if (action.pendingIntent != null) {
+                                            val triggered = if (action.pendingIntent != null) {
                                                 triggerAction(context, notification.packageName, action.pendingIntent, action.title, notification.contentIntent)
                                             } else {
                                                 Toast.makeText(context, "Clicked: ${action.title}", Toast.LENGTH_SHORT).show()
+                                                false
+                                            }
+                                            if (!triggered && action.pendingIntent != null && notification.contentIntent != null) {
+                                                sendIntentWithOptions(context, notification.contentIntent)
                                             }
                                             val repo = SmartIslandRepositories.notificationRepository(context)
                                             repo.removeNotification(notification.key)
-                                            repo.sendCommand(com.agupta07505.smartisland.data.SmartIslandCommand.CancelNotification(notification.key))
+                                            if (!triggered) {
+                                                repo.sendCommand(com.agupta07505.smartisland.data.SmartIslandCommand.CancelNotification(notification.key))
+                                            }
                                             onCollapse()
                                         }
                                     }

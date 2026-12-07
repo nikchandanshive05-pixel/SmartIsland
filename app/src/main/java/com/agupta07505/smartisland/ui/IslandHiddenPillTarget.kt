@@ -19,6 +19,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.agupta07505.smartisland.data.SmartIslandSettings
 import com.agupta07505.smartisland.model.SwipeAction
+import com.agupta07505.smartisland.util.HapticKind
+import com.agupta07505.smartisland.util.HapticStrength
+import com.agupta07505.smartisland.util.IslandHaptics
 
 /**
  * Invisible touch target over the pill's spot while the pill is hidden, so tapping the area reveals the pill (auto-

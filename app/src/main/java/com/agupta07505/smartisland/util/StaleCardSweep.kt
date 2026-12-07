@@ -30,8 +30,8 @@ object StaleCardSweep {
             if (card.key.isEmpty() || card.key in ISLAND_OWN_KEYS || card.key in activeKeys) return@filter false
             val isShadeResident = card.mode in SHADE_RESIDENT_MODES
             val isExpiredLiveActivity = card.mode == IslandMode.LiveActivity &&
-                card.timestamp > 0L &&
-                (nowMs - card.timestamp) > LIVE_ACTIVITY_MAX_AGE_MS
+                card.timeMillis > 0L &&
+                (nowMs - card.timeMillis) > LIVE_ACTIVITY_MAX_AGE_MS
             isShadeResident || isExpiredLiveActivity
         }.map { it.key }
 }

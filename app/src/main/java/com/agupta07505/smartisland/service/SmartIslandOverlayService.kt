@@ -815,6 +815,7 @@ class SmartIslandOverlayService : AccessibilityService() {
             cameraManager?.registerTorchCallback(torchCallback, android.os.Handler(android.os.Looper.getMainLooper()))
             torchCallbackRegistered = true
         }
+        com.agupta07505.smartisland.util.PrivacyIndicatorMonitor.start(this)
 
         connectivityMonitor = com.agupta07505.smartisland.util.ConnectivityEventMonitor(
             context = this,
@@ -1139,6 +1140,7 @@ class SmartIslandOverlayService : AccessibilityService() {
             }
             torchCallbackRegistered = false
         }
+        com.agupta07505.smartisland.util.PrivacyIndicatorMonitor.stop(this)
 
         connectivityMonitor?.stop()
         connectivityMonitor = null

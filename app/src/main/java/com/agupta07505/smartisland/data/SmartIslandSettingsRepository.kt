@@ -143,6 +143,15 @@ class SmartIslandSettingsRepository(private val context: Context) {
         val PillSwipeLeftAction = stringPreferencesKey("pill_swipe_left_action")
         val PillSwipeRightAction = stringPreferencesKey("pill_swipe_right_action")
         val LongPressAction = stringPreferencesKey("long_press_action")
+        val DoubleTapAction = stringPreferencesKey("double_tap_action")
+        val TripleTapAction = stringPreferencesKey("triple_tap_action")
+        val EnablePillBorder = booleanPreferencesKey("enable_pill_border")
+        val PillBorderColor = longPreferencesKey("pill_border_color")
+        val PillBorderWidthDp = floatPreferencesKey("pill_border_width_dp")
+        val EnableBurnInProtection = booleanPreferencesKey("enable_burn_in_protection")
+        val EnableNotificationMarquee = booleanPreferencesKey("enable_notification_marquee")
+        val EnablePrivacyIndicators = booleanPreferencesKey("enable_privacy_indicators")
+        val DismissAdvancesToNext = booleanPreferencesKey("dismiss_advances_to_next")
         val CirclePosition = stringPreferencesKey("circle_position")
         val LandscapeShape = stringPreferencesKey("landscape_shape")
         val LandscapeWidth = floatPreferencesKey("landscape_width")
@@ -451,6 +460,15 @@ class SmartIslandSettingsRepository(private val context: Context) {
                 pillSwipeLeftAction = prefs[Keys.PillSwipeLeftAction] ?: defaults.pillSwipeLeftAction,
                 pillSwipeRightAction = prefs[Keys.PillSwipeRightAction] ?: defaults.pillSwipeRightAction,
                 longPressAction = prefs[Keys.LongPressAction] ?: defaults.longPressAction,
+                doubleTapAction = prefs[Keys.DoubleTapAction] ?: defaults.doubleTapAction,
+                tripleTapAction = prefs[Keys.TripleTapAction] ?: defaults.tripleTapAction,
+                enablePillBorder = prefs[Keys.EnablePillBorder] ?: defaults.enablePillBorder,
+                pillBorderColor = prefs[Keys.PillBorderColor] ?: defaults.pillBorderColor,
+                pillBorderWidthDp = validDimension(prefs[Keys.PillBorderWidthDp], defaults.pillBorderWidthDp, 0.5f, 4f),
+                enableBurnInProtection = prefs[Keys.EnableBurnInProtection] ?: defaults.enableBurnInProtection,
+                enableNotificationMarquee = prefs[Keys.EnableNotificationMarquee] ?: defaults.enableNotificationMarquee,
+                enablePrivacyIndicators = prefs[Keys.EnablePrivacyIndicators] ?: defaults.enablePrivacyIndicators,
+                dismissAdvancesToNext = prefs[Keys.DismissAdvancesToNext] ?: defaults.dismissAdvancesToNext,
                 circlePosition = prefs[Keys.CirclePosition]?.takeIf { it in VALID_CIRCLE_POSITIONS } ?: defaults.circlePosition,
                 landscapeShape = prefs[Keys.LandscapeShape]?.takeIf { it in VALID_LANDSCAPE_SHAPES } ?: defaults.landscapeShape,
                 landscapeWidth = validDimension(prefs[Keys.LandscapeWidth], defaults.landscapeWidth, SmartIslandSettings.MIN_WIDTH, SmartIslandSettings.MAX_WIDTH),
@@ -1309,6 +1327,33 @@ class SmartIslandSettingsRepository(private val context: Context) {
     suspend fun setLongPressAction(value: String) = editSafely {
         it[Keys.LongPressAction] = value
     }
+    suspend fun setDoubleTapAction(value: String) = editSafely {
+        it[Keys.DoubleTapAction] = value
+    }
+    suspend fun setTripleTapAction(value: String) = editSafely {
+        it[Keys.TripleTapAction] = value
+    }
+    suspend fun setEnablePillBorder(value: Boolean) = editSafely {
+        it[Keys.EnablePillBorder] = value
+    }
+    suspend fun setPillBorderColor(value: Long) = editSafely {
+        it[Keys.PillBorderColor] = value
+    }
+    suspend fun setPillBorderWidthDp(value: Float) = editSafely {
+        it[Keys.PillBorderWidthDp] = value.coerceIn(0.5f, 4f)
+    }
+    suspend fun setEnableBurnInProtection(value: Boolean) = editSafely {
+        it[Keys.EnableBurnInProtection] = value
+    }
+    suspend fun setEnableNotificationMarquee(value: Boolean) = editSafely {
+        it[Keys.EnableNotificationMarquee] = value
+    }
+    suspend fun setEnablePrivacyIndicators(value: Boolean) = editSafely {
+        it[Keys.EnablePrivacyIndicators] = value
+    }
+    suspend fun setDismissAdvancesToNext(value: Boolean) = editSafely {
+        it[Keys.DismissAdvancesToNext] = value
+    }
     suspend fun setPillSwipeDownAction(value: String) = editSafely {
         it[Keys.PillSwipeDownAction] = value
     }
@@ -1534,6 +1579,15 @@ class SmartIslandSettingsRepository(private val context: Context) {
         prefs[Keys.PillSwipeLeftAction] = settings.pillSwipeLeftAction
         prefs[Keys.PillSwipeRightAction] = settings.pillSwipeRightAction
         prefs[Keys.LongPressAction] = settings.longPressAction
+        prefs[Keys.DoubleTapAction] = settings.doubleTapAction
+        prefs[Keys.TripleTapAction] = settings.tripleTapAction
+        prefs[Keys.EnablePillBorder] = settings.enablePillBorder
+        prefs[Keys.PillBorderColor] = settings.pillBorderColor
+        prefs[Keys.PillBorderWidthDp] = settings.pillBorderWidthDp
+        prefs[Keys.EnableBurnInProtection] = settings.enableBurnInProtection
+        prefs[Keys.EnableNotificationMarquee] = settings.enableNotificationMarquee
+        prefs[Keys.EnablePrivacyIndicators] = settings.enablePrivacyIndicators
+        prefs[Keys.DismissAdvancesToNext] = settings.dismissAdvancesToNext
         prefs[Keys.CirclePosition] = if (settings.circlePosition in VALID_CIRCLE_POSITIONS) {
             settings.circlePosition
         } else {

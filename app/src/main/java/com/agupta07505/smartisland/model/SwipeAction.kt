@@ -36,6 +36,12 @@ enum class SwipeAction(val id: String) {
     Expand("Expand"),
     /** Long press on the collapsed pill: hide it (idle pill shown) or bring it back. */
     TogglePill("TogglePill"),
+    /** Toggle device flashlight/torch (#172). */
+    ToggleFlashlight("ToggleFlashlight"),
+    /** Take screenshot via Accessibility global action (#63). */
+    TakeScreenshot("TakeScreenshot"),
+    /** Start or toggle Pomodoro focus timer (#173). */
+    StartPomodoro("StartPomodoro"),
     None("None");
 
     companion object {

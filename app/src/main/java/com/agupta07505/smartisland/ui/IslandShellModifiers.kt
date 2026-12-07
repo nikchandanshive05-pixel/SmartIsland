@@ -162,3 +162,30 @@ internal fun Modifier.lockCueOutline(shape: Density.() -> Shape, cue: () -> Floa
         )
     }
 }
+
+/** Draws a crisp custom border around the island shell in the draw phase without recomposition (#167, #91). */
+internal fun Modifier.islandShellBorder(
+    radius: () -> Dp,
+    squareTop: Boolean,
+    borderWidth: Dp,
+    color: Color,
+    alpha: () -> Float
+): Modifier = drawWithContent {
+    drawContent()
+    val a = alpha().coerceIn(0f, 1f)
+    if (a > 0.01f && borderWidth > 0.dp) {
+        val shape = islandShellShape(radius().toPx(), squareTop)
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val path = Path()
+        when (outline) {
+            is Outline.Rectangle -> path.addRect(outline.rect)
+            is Outline.Rounded -> path.addRoundRect(outline.roundRect)
+            is Outline.Generic -> path.addPath(outline.path)
+        }
+        drawPath(
+            path = path,
+            color = color.copy(alpha = color.alpha * a),
+            style = Stroke(width = borderWidth.toPx())
+        )
+    }
+}

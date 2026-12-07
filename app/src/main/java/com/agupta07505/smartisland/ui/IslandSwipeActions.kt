@@ -193,6 +193,27 @@ internal fun executeSwipeAction(
             tryPlayPauseMedia(context, currentNotification)
         }
         SwipeAction.TogglePill -> onTogglePillHidden()
+        SwipeAction.ToggleFlashlight -> {
+            if (context != null) {
+                com.agupta07505.smartisland.util.UtilityActions.run(
+                    context,
+                    com.agupta07505.smartisland.model.UtilityType.Flashlight
+                )
+            }
+        }
+        SwipeAction.TakeScreenshot -> {
+            if (context != null) {
+                com.agupta07505.smartisland.util.UtilityActions.run(
+                    context,
+                    com.agupta07505.smartisland.model.UtilityType.Screenshot
+                )
+            }
+        }
+        SwipeAction.StartPomodoro -> {
+            if (context != null) {
+                com.agupta07505.smartisland.util.PomodoroManager.toggle(context)
+            }
+        }
         SwipeAction.None -> {
         }
     }

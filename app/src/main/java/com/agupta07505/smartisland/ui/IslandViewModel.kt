@@ -1431,12 +1431,17 @@ class IslandViewModel(
     fun dismissCurrentNotification() {
         val list = visibleNotifications.value
         val index = selectedIndex.value
+        val remaining = (list.size - 1).coerceAtLeast(0)
         if (index in list.indices) {
             val notification = list[index]
             notificationRepo.removeNotification(notification.key)
             notificationRepo.sendCommand(SmartIslandCommand.CancelNotification(notification.key))
         }
-        collapse()
+        if (settings.value.dismissAdvancesToNext && expanded.value && remaining > 0) {
+            selectedIndex.value = index.coerceAtMost(remaining - 1)
+        } else {
+            collapse()
+        }
     }
 
     fun dismissAllNotifications() {

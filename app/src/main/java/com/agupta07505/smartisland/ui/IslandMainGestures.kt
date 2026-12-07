@@ -83,6 +83,7 @@ internal fun Modifier.islandMainGestures(
         .onGloballyPositioned { ui.gestureOrigin = it.positionInWindow() }
         .pointerInput(displayMetrics.density, isInputActive, isLandscape, centreOverlapsCutout, pillHasContent) {
             if (isInputActive) return@pointerInput
+            var lastCollapsedTapAtMs = 0L
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 if (ui.handleOwnsTouch) {
@@ -372,6 +373,14 @@ internal fun Modifier.islandMainGestures(
                                     // and not a tap either (the dead zone: a drag under the swipe threshold does not expand the pill).
                                 } else {
                                     if (!isHoldRegistered) {
+                                        val nowTapMs = System.currentTimeMillis()
+                                        val doubleTap = SwipeAction.fromId(cb.currentSettings.doubleTapAction, SwipeAction.None)
+                                        if (doubleTap != SwipeAction.None && nowTapMs - lastCollapsedTapAtMs <= 280L) {
+                                            lastCollapsedTapAtMs = 0L
+                                            IslandHaptics.play(context, HapticStrength.fromId(cb.currentSettings.hapticStrength), HapticKind.Tap)
+                                            runner.runLongPress(doubleTap)
+                                        } else {
+                                            lastCollapsedTapAtMs = nowTapMs
                                         // What a tap does on an idle widget pill (glyph slot, value slot, middle
                                         // band), see model/WidgetIsland.kt.
                                         val widgetTap = if (cb.currentNotifications.isEmpty()) {
@@ -411,6 +420,7 @@ internal fun Modifier.islandMainGestures(
                                         } else if (cb.currentNotifications.isNotEmpty()) {
                                             // (An empty island does not open the shortcuts on a tap: that is a long press.)
                                             cb.currentOnToggle()
+                                        }
                                         }
                                     }
                                 }

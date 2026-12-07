@@ -145,6 +145,16 @@ internal fun Modifier.islandPillSurface(
             }
             // Keep the top edge in place: the stretch reaches down only.
             translationY += com.agupta07505.smartisland.util.SwipeDownPull.topAnchorShiftPx(pullScaleY, size.height)
+            // Subtle OLED burn-in protection shift on idle collapsed pill (#88).
+            if (settings.enableBurnInProtection && !cb.currentExpanded && !layout.isHiding) {
+                val minuteBucket = ((System.currentTimeMillis() / 60_000L) % 4L).toInt()
+                val shiftPx = 1.5f * density
+                when (minuteBucket) {
+                    1 -> translationX += shiftPx
+                    2 -> { translationX -= shiftPx; translationY += shiftPx * 0.5f }
+                    3 -> translationY += shiftPx * 0.5f
+                }
+            }
             // Only the pill exit fades the layer.
             alpha = if (shellHidden()) 0f else (pillExit.shellAlpha() * layout.hidingAlpha)
         }
@@ -160,6 +170,17 @@ internal fun Modifier.islandPillSurface(
         )
         // Two separate islands draw (and shadow) themselves; clipping here would cut their shadows.
         .then(if (twoIslandsDrawn) Modifier else Modifier.islandShellClip({ layout.safeRadius }, squareTop))
+        .then(
+            if (settings.enablePillBorder && !layout.isHiding && !twoIslandsDrawn) {
+                Modifier.islandShellBorder(
+                    radius = { layout.safeRadius },
+                    squareTop = squareTop,
+                    borderWidth = settings.pillBorderWidthDp.dp,
+                    color = androidx.compose.ui.graphics.Color(settings.pillBorderColor),
+                    alpha = { layout.singleShadowAlpha * layout.hidingAlpha }
+                )
+            } else Modifier
+        )
         .then(
             if (cb.currentExpanded && !pickerSideBySide && reportBounds) {
                 Modifier.onGloballyPositioned { coords ->

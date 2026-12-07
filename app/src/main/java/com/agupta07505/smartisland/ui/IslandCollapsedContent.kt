@@ -63,6 +63,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material3.Icon
 import com.agupta07505.smartisland.ui.IslandText as Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -317,6 +319,38 @@ fun IslandCollapsedContent(
         // The small idle circle has no two sides: its one value sits in the middle.
         if (mode == IslandMode.Empty) {
             Box(modifier = Modifier.align(Alignment.Center)) { IdleWidgetCompact(idleWidget) }
+        }
+
+        // System-wide Camera (green) and Microphone (amber/orange) privacy indicator dots (#59, #121).
+        if (settings.enablePrivacyIndicators) {
+            val isCamActive by com.agupta07505.smartisland.util.PrivacyIndicatorMonitor.isCameraActive.collectAsState()
+            val isMicActive by com.agupta07505.smartisland.util.PrivacyIndicatorMonitor.isMicActive.collectAsState()
+            if (isCamActive || isMicActive) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 5.dp, end = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (isCamActive) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF22C55E))
+                        )
+                    }
+                    if (isMicActive) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFF59E0B))
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -158,6 +158,15 @@ data class SmartIslandSettings(
     val pillSwipeRightAction: String = "PreviousEvent",
     // Long press on the collapsed pill. One real action (hide / show the pill) or "None" to turn it off.
     val longPressAction: String = "TogglePill",
+    val doubleTapAction: String = "None",
+    val tripleTapAction: String = "None",
+    val enablePillBorder: Boolean = false,
+    val pillBorderColor: Long = 0x4DFFFFFFL,
+    val pillBorderWidthDp: Float = 1f,
+    val enableBurnInProtection: Boolean = false,
+    val enableNotificationMarquee: Boolean = true,
+    val enablePrivacyIndicators: Boolean = true,
+    val dismissAdvancesToNext: Boolean = true,
     val circlePosition: String = CIRCLE_POSITION_RIGHT,
     /**
      * Portrait collapsed cutout with content (a card on the pill): true keeps the idle cutout's size; false stretches
@@ -546,6 +555,15 @@ data class SmartIslandSettings(
         settingsObj.put("pillSwipeLeftAction", pillSwipeLeftAction)
         settingsObj.put("pillSwipeRightAction", pillSwipeRightAction)
         settingsObj.put("longPressAction", longPressAction)
+        settingsObj.put("doubleTapAction", doubleTapAction)
+        settingsObj.put("tripleTapAction", tripleTapAction)
+        settingsObj.put("enablePillBorder", enablePillBorder)
+        settingsObj.put("pillBorderColor", pillBorderColor)
+        settingsObj.put("pillBorderWidthDp", pillBorderWidthDp.toDouble())
+        settingsObj.put("enableBurnInProtection", enableBurnInProtection)
+        settingsObj.put("enableNotificationMarquee", enableNotificationMarquee)
+        settingsObj.put("enablePrivacyIndicators", enablePrivacyIndicators)
+        settingsObj.put("dismissAdvancesToNext", dismissAdvancesToNext)
         settingsObj.put("circlePosition", circlePosition)
         settingsObj.put("landscapeShape", landscapeShape)
         settingsObj.put("landscapeWidth", landscapeWidth.toDouble())
@@ -986,6 +1004,15 @@ data class SmartIslandSettings(
                 pillSwipeLeftAction = obj.optString("pillSwipeLeftAction", defaults.pillSwipeLeftAction),
                 pillSwipeRightAction = obj.optString("pillSwipeRightAction", defaults.pillSwipeRightAction),
                 longPressAction = obj.optString("longPressAction", defaults.longPressAction),
+                doubleTapAction = obj.optString("doubleTapAction", defaults.doubleTapAction),
+                tripleTapAction = obj.optString("tripleTapAction", defaults.tripleTapAction),
+                enablePillBorder = obj.optBoolean("enablePillBorder", defaults.enablePillBorder),
+                pillBorderColor = safeColor("pillBorderColor", defaults.pillBorderColor),
+                pillBorderWidthDp = safeFloat("pillBorderWidthDp", defaults.pillBorderWidthDp, 0.5f, 4f),
+                enableBurnInProtection = obj.optBoolean("enableBurnInProtection", defaults.enableBurnInProtection),
+                enableNotificationMarquee = obj.optBoolean("enableNotificationMarquee", defaults.enableNotificationMarquee),
+                enablePrivacyIndicators = obj.optBoolean("enablePrivacyIndicators", defaults.enablePrivacyIndicators),
+                dismissAdvancesToNext = obj.optBoolean("dismissAdvancesToNext", defaults.dismissAdvancesToNext),
                 circlePosition = obj.optString("circlePosition", defaults.circlePosition).let {
                     if (it == CIRCLE_POSITION_LEFT || it == CIRCLE_POSITION_RIGHT) it else defaults.circlePosition
                 },

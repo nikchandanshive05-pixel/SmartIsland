@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -280,6 +281,9 @@ fun NotificationExpanded(
                     fontSize = 17.sp,
                     lineHeight = 20.sp,
                     fontWeight = FontWeight.SemiBold,
+                    modifier = if (settings.enableNotificationMarquee && !textExpanded) {
+                        Modifier.basicMarquee()
+                    } else Modifier,
                     onTextLayout = { if (!textExpanded) titleCutOff = it.hasVisualOverflow }
                 )
                 // With pictures the reader keeps the normal text and drops only the picture's own label and caption.

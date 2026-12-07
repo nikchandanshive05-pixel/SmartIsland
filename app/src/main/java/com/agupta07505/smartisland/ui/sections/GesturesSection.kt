@@ -864,6 +864,9 @@ internal fun getSwipeActionTitle(action: SwipeAction): String = when (action) {
     SwipeAction.PreviousTrack -> stringResource(R.string.swipe_action_prev_track_title)
     SwipeAction.PlayPause -> stringResource(R.string.swipe_action_play_pause_title)
     SwipeAction.TogglePill -> stringResource(R.string.swipe_action_toggle_pill_title)
+    SwipeAction.ToggleFlashlight -> "Toggle Flashlight"
+    SwipeAction.TakeScreenshot -> "Take Screenshot"
+    SwipeAction.StartPomodoro -> "Start Pomodoro"
     SwipeAction.None -> stringResource(R.string.swipe_action_none_title)
 }
 
@@ -886,6 +889,9 @@ private fun getSwipeActionDescription(action: SwipeAction): String = when (actio
     SwipeAction.PreviousTrack -> stringResource(R.string.swipe_action_prev_track_desc)
     SwipeAction.PlayPause -> stringResource(R.string.swipe_action_play_pause_desc)
     SwipeAction.TogglePill -> stringResource(R.string.swipe_action_toggle_pill_desc)
+    SwipeAction.ToggleFlashlight -> "Turn the camera flashlight on or off"
+    SwipeAction.TakeScreenshot -> "Capture a screenshot immediately"
+    SwipeAction.StartPomodoro -> "Start or stop a 25-minute Pomodoro focus timer"
     SwipeAction.None -> stringResource(R.string.swipe_action_none_desc)
 }
 
@@ -907,6 +913,9 @@ private fun getSwipeActionIcon(action: SwipeAction): ImageVector = when (action)
     SwipeAction.PreviousTrack -> Icons.Rounded.SkipPrevious
     SwipeAction.PlayPause -> Icons.Rounded.PlayArrow
     SwipeAction.TogglePill -> Icons.Rounded.VisibilityOff
+    SwipeAction.ToggleFlashlight -> Icons.Rounded.FlashlightOn
+    SwipeAction.TakeScreenshot -> Icons.Rounded.PhotoCamera
+    SwipeAction.StartPomodoro -> Icons.Rounded.Timer
     SwipeAction.None -> Icons.Rounded.Block
 }
 

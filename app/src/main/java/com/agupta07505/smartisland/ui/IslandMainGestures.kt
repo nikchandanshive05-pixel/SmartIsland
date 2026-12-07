@@ -377,7 +377,7 @@ internal fun Modifier.islandMainGestures(
                                         val doubleTap = SwipeAction.fromId(cb.currentSettings.doubleTapAction, SwipeAction.None)
                                         if (doubleTap != SwipeAction.None && nowTapMs - lastCollapsedTapAtMs <= 280L) {
                                             lastCollapsedTapAtMs = 0L
-                                            IslandHaptics.play(context, HapticStrength.fromId(cb.currentSettings.hapticStrength), HapticKind.Tap)
+                                            IslandHaptics.play(context, HapticStrength.fromId(cb.currentSettings.hapticStrength), HapticKind.Swipe)
                                             runner.runLongPress(doubleTap)
                                         } else {
                                             lastCollapsedTapAtMs = nowTapMs
